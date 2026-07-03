@@ -10,7 +10,8 @@ from typing import Any
 import httpx
 from parsel import Selector
 
-from webapp.fetcher import FetchedPage, ScrapeError, fetch_page
+from webapp.extraction import apply_extraction_plan
+from webapp.fetcher import fetch_page
 
 MAX_HTML_FOR_AI = 14_000
 
@@ -224,51 +225,65 @@ async def ask_ai_for_selectors(
     return plan
 
 
-def _normalize_field_value(values: list[str]) -> str | list[str] | None:
-    cleaned = [value.strip() for value in values if value and str(value).strip()]
-    if not cleaned:
-        return None
-    if len(cleaned) == 1:
-        return cleaned[0]
-    return cleaned
+async def _ollama_is_available() -> bool:
+    import os
+
+    base = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            response = await client.get(f"{base.rstrip('/')}/api/tags")
+            return response.status_code == 200
+    except httpx.HTTPError:
+        return False
 
 
-def apply_extraction_plan(html: str, plan: dict[str, Any]) -> list[dict[str, Any]]:
-    selector = Selector(text=html)
-    fields: dict[str, str] = plan.get("fields") or {}
-    container = plan.get("item_container")
-    items: list[dict[str, Any]] = []
+def _has_paid_api_key(provider: str) -> bool:
+    keys = {
+        "openai": "OPENAI_API_KEY",
+        "groq": "GROQ_API_KEY",
+        "gemini": "GEMINI_API_KEY",
+    }
+    env_name = keys.get(provider)
+    return bool(env_name and os.getenv(env_name, "").strip())
 
-    if container:
-        nodes = selector.css(container)
-        for node in nodes:
-            item: dict[str, Any] = {}
-            for name, css in fields.items():
-                value = _normalize_field_value(node.css(css).getall())
-                if value is not None:
-                    item[name] = value
-            if item:
-                items.append(item)
-    else:
-        item: dict[str, Any] = {}
-        for name, css in fields.items():
-            value = _normalize_field_value(selector.css(css).getall())
-            if value is not None:
-                item[name] = value
-        if item:
-            items.append(item)
 
-    return items
+async def _resolve_provider() -> str:
+    provider = os.getenv("AI_PROVIDER", "smart").strip().lower()
+    if provider in ("smart", "free", "heuristic"):
+        return "smart"
+    if provider == "auto":
+        if await _ollama_is_available():
+            return "ollama"
+        return "smart"
+    if provider == "ollama":
+        return "ollama"
+    if provider in ("openai", "groq", "gemini") and _has_paid_api_key(provider):
+        return provider
+    return "smart"
 
 
 async def scrape_with_ai(url: str, goal: str = "main structured content") -> dict[str, Any]:
     page = await fetch_page(url)
-    plan = await ask_ai_for_selectors(
-        url=page.final_url,
-        html=page.html,
-        goal=goal,
-    )
-    items = apply_extraction_plan(page.html, plan)
+    provider = await _resolve_provider()
+
+    if provider == "smart":
+        from webapp.smart_extractor import smart_analyze_html
+
+        plan = smart_analyze_html(
+            html=page.html,
+            url=page.final_url,
+            goal=goal,
+        )
+        items = plan.get("items", [])
+        plan_meta = plan
+    else:
+        os.environ["AI_PROVIDER"] = provider
+        plan_meta = await ask_ai_for_selectors(
+            url=page.final_url,
+            html=page.html,
+            goal=goal,
+        )
+        items = apply_extraction_plan(page.html, plan_meta)
 
     sel = Selector(text=page.html)
     return {
@@ -278,13 +293,13 @@ async def scrape_with_ai(url: str, goal: str = "main structured content") -> dic
         "status_code": page.status_code,
         "title": (sel.css("title::text").get() or "").strip(),
         "goal": goal,
-        "page_type": plan.get("page_type"),
-        "summary": plan.get("summary"),
-        "ai_provider": plan.get("ai_provider"),
-        "ai_model": plan.get("ai_model"),
+        "page_type": plan_meta.get("page_type"),
+        "summary": plan_meta.get("summary"),
+        "ai_provider": plan_meta.get("ai_provider"),
+        "ai_model": plan_meta.get("ai_model"),
         "extraction_plan": {
-            "item_container": plan.get("item_container"),
-            "fields": plan.get("fields"),
+            "item_container": plan_meta.get("item_container"),
+            "fields": plan_meta.get("fields"),
         },
         "items": items,
         "item_count": len(items),

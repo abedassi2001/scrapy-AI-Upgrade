@@ -196,7 +196,7 @@ async function scrape() {
 
   try {
     if (scrapeMode === "ai") {
-      setLoading(true, "Fetching page, then AI is analyzing HTML and picking selectors…");
+      setLoading(true, "Analyzing page structure and extracting items…");
       const response = await fetch("/api/scrape-ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -234,12 +234,10 @@ async function checkHealth() {
   try {
     const res = await fetch("/api/health");
     const data = await res.json();
-    if (data.ai_configured) {
-      aiStatus.textContent = `AI: ${data.ai_provider} ready`;
-      aiStatus.classList.add("badge-ok");
-    } else {
-      aiStatus.textContent = "AI: set API key in .env";
-      aiStatus.classList.add("badge-warn");
+    aiStatus.textContent = data.ai_mode || `AI: ${data.ai_provider}`;
+    aiStatus.classList.add("badge-ok");
+    if (data.ollama_available) {
+      aiStatus.textContent += " · Ollama detected";
     }
   } catch {
     aiStatus.textContent = "API offline";

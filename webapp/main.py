@@ -51,17 +51,22 @@ async def index() -> FileResponse:
 
 @app.get("/api/health")
 async def health() -> dict:
-    provider = os.getenv("AI_PROVIDER", "openai")
-    has_key = bool(
-        os.getenv("OPENAI_API_KEY")
-        or os.getenv("GROQ_API_KEY")
-        or os.getenv("GEMINI_API_KEY")
-        or provider == "ollama"
-    )
+    from webapp.ai_extractor import _ollama_is_available, _resolve_provider
+
+    provider = await _resolve_provider()
+    labels = {
+        "smart": "free smart extraction (no API key)",
+        "ollama": "ollama local AI (free)",
+        "openai": "openai",
+        "groq": "groq",
+        "gemini": "gemini",
+    }
     return {
         "status": "ok",
         "ai_provider": provider,
-        "ai_configured": has_key,
+        "ai_configured": True,
+        "ai_mode": labels.get(provider, provider),
+        "ollama_available": await _ollama_is_available(),
     }
 
 
