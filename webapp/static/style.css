@@ -71,6 +71,88 @@ body {
   white-space: nowrap;
 }
 
+.badge-ok {
+  border-color: rgba(61, 214, 198, 0.4);
+  color: var(--accent);
+}
+
+.badge-warn {
+  border-color: rgba(255, 107, 122, 0.4);
+  color: var(--danger);
+}
+
+.mode-toggle {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.mode-btn {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+}
+
+.mode-btn.active {
+  background: rgba(61, 214, 198, 0.15);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+#goal-input {
+  margin-top: 0.5rem;
+}
+
+#goal-section {
+  margin-top: 1rem;
+}
+
+.items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.item-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.item-index {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+}
+
+.item-row {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+
+.item-row:last-child {
+  border-bottom: none;
+}
+
+.item-key {
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.item-value {
+  word-break: break-word;
+}
+
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

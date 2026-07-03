@@ -22,6 +22,9 @@ test-output.*
 .cache/
 .mypy_cache/
 *_output.json
+.env
+webapp/.env
+
 /tests/keys/localhost.crt
 /tests/keys/localhost.key
 

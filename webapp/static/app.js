@@ -1,12 +1,22 @@
 const urlInput = document.getElementById("url-input");
+const goalInput = document.getElementById("goal-input");
+const goalSection = document.getElementById("goal-section");
 const selectorsInput = document.getElementById("selectors-input");
+const advancedSection = document.getElementById("advanced-section");
 const scrapeBtn = document.getElementById("scrape-btn");
 const errorMsg = document.getElementById("error-msg");
 const loading = document.getElementById("loading");
-const results = document.getElementById("results");
+const loadingText = document.getElementById("loading-text");
+const aiResults = document.getElementById("ai-results");
+const basicResults = document.getElementById("basic-results");
 const downloadBtn = document.getElementById("download-json");
+const downloadBtnBasic = document.getElementById("download-json-basic");
+const modeAiBtn = document.getElementById("mode-ai");
+const modeBasicBtn = document.getElementById("mode-basic");
+const aiStatus = document.getElementById("ai-status");
 
 let lastResult = null;
+let scrapeMode = "ai";
 
 function showError(message) {
   errorMsg.textContent = message;
@@ -18,50 +28,79 @@ function clearError() {
   errorMsg.classList.add("hidden");
 }
 
-function setLoading(isLoading) {
+function setLoading(isLoading, text = "Loading…") {
   loading.classList.toggle("hidden", !isLoading);
+  loadingText.textContent = text;
   scrapeBtn.disabled = isLoading;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = String(text ?? "");
+  return div.innerHTML;
+}
+
+function setMode(mode) {
+  scrapeMode = mode;
+  modeAiBtn.classList.toggle("active", mode === "ai");
+  modeBasicBtn.classList.toggle("active", mode === "basic");
+  goalSection.classList.toggle("hidden", mode !== "ai");
+  advancedSection.classList.toggle("hidden", mode !== "basic");
+  scrapeBtn.textContent = mode === "ai" ? "Scrape with AI" : "Basic Scrape";
 }
 
 function parseSelectors(raw) {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  try {
-    const parsed = JSON.parse(trimmed);
-    if (typeof parsed !== "object" || Array.isArray(parsed) || parsed === null) {
-      throw new Error("Selectors must be a JSON object");
-    }
-    return parsed;
-  } catch (err) {
-    throw new Error(`Invalid selectors JSON: ${err.message}`);
+  const parsed = JSON.parse(trimmed);
+  if (typeof parsed !== "object" || Array.isArray(parsed) || parsed === null) {
+    throw new Error("Selectors must be a JSON object");
   }
+  return parsed;
 }
 
-function renderList(container, items, tag = null) {
-  container.innerHTML = "";
+function renderAiResults(data) {
+  document.getElementById("ai-result-title").textContent = data.title || "(no title)";
+  document.getElementById("ai-result-meta").textContent = data.url;
+  document.getElementById("ai-summary").textContent =
+    data.summary || "No summary from AI.";
+  document.getElementById("ai-stat-items").textContent = data.item_count ?? 0;
+  document.getElementById("ai-stat-type").textContent = data.page_type || "unknown";
+  document.getElementById("ai-stat-provider").textContent =
+    `${data.ai_provider || "?"} / ${data.ai_model || "?"}`;
+
+  document.getElementById("ai-plan").textContent = JSON.stringify(
+    data.extraction_plan || {},
+    null,
+    2
+  );
+
+  const itemsEl = document.getElementById("ai-items");
+  itemsEl.innerHTML = "";
+  const items = data.items || [];
+
   if (!items.length) {
-    container.innerHTML = '<p class="empty">Nothing found</p>';
-    return;
-  }
-  for (const item of items) {
-    const el = document.createElement("div");
-    el.className = "content-item";
-    if (tag) {
-      el.innerHTML = `<span class="tag">${tag}</span>${escapeHtml(item)}`;
-    } else {
-      el.textContent = item;
+    itemsEl.innerHTML =
+      '<p class="empty">No items extracted. Try a different goal or check your API key.</p>';
+  } else {
+    for (const [index, item] of items.entries()) {
+      const card = document.createElement("div");
+      card.className = "item-card";
+      const rows = Object.entries(item)
+        .map(
+          ([key, value]) =>
+            `<div class="item-row"><span class="item-key">${escapeHtml(key)}</span><span class="item-value">${escapeHtml(Array.isArray(value) ? value.join(", ") : value)}</span></div>`
+        )
+        .join("");
+      card.innerHTML = `<div class="item-index">#${index + 1}</div>${rows}`;
+      itemsEl.appendChild(card);
     }
-    container.appendChild(el);
   }
+
+  aiResults.classList.remove("hidden");
 }
 
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-function renderResults(data) {
+function renderBasicResults(data) {
   document.getElementById("result-title").textContent = data.title || "(no title)";
   document.getElementById("result-meta").textContent = data.url;
   document.getElementById("result-description").textContent =
@@ -70,15 +109,12 @@ function renderResults(data) {
   document.getElementById("stat-images").textContent = data.image_count;
   document.getElementById("stat-status").textContent = data.status_code;
 
-  const headingItems = [];
-  for (const [level, texts] of Object.entries(data.headings || {})) {
-    for (const text of texts) {
-      headingItems.push({ level, text });
-    }
-  }
-
   const headingsList = document.getElementById("headings-list");
   headingsList.innerHTML = "";
+  const headingItems = [];
+  for (const [level, texts] of Object.entries(data.headings || {})) {
+    for (const text of texts) headingItems.push({ level, text });
+  }
   if (!headingItems.length) {
     headingsList.innerHTML = '<p class="empty">No headings found</p>';
   } else {
@@ -90,7 +126,18 @@ function renderResults(data) {
     }
   }
 
-  renderList(document.getElementById("paragraphs-list"), data.paragraphs || []);
+  const paragraphsList = document.getElementById("paragraphs-list");
+  paragraphsList.innerHTML = "";
+  if (!(data.paragraphs || []).length) {
+    paragraphsList.innerHTML = '<p class="empty">Nothing found</p>';
+  } else {
+    for (const p of data.paragraphs) {
+      const el = document.createElement("div");
+      el.className = "content-item";
+      el.textContent = p;
+      paragraphsList.appendChild(el);
+    }
+  }
 
   const linksWrap = document.getElementById("links-table-wrap");
   if (!data.links?.length) {
@@ -122,15 +169,18 @@ function renderResults(data) {
   }
 
   const customSection = document.getElementById("custom-section");
-  const customOutput = document.getElementById("custom-output");
   if (data.custom && Object.keys(data.custom).length) {
     customSection.classList.remove("hidden");
-    customOutput.textContent = JSON.stringify(data.custom, null, 2);
+    document.getElementById("custom-output").textContent = JSON.stringify(
+      data.custom,
+      null,
+      2
+    );
   } else {
     customSection.classList.add("hidden");
   }
 
-  results.classList.remove("hidden");
+  basicResults.classList.remove("hidden");
 }
 
 async function scrape() {
@@ -141,31 +191,38 @@ async function scrape() {
     return;
   }
 
-  let selectors = null;
-  try {
-    selectors = parseSelectors(selectorsInput.value);
-  } catch (err) {
-    showError(err.message);
-    return;
-  }
-
-  setLoading(true);
-  results.classList.add("hidden");
+  aiResults.classList.add("hidden");
+  basicResults.classList.add("hidden");
 
   try {
-    const response = await fetch("/api/scrape", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, selectors }),
-    });
-
-    const payload = await response.json();
-    if (!response.ok) {
-      throw new Error(payload.detail || "Scrape failed");
+    if (scrapeMode === "ai") {
+      setLoading(true, "Fetching page, then AI is analyzing HTML and picking selectors…");
+      const response = await fetch("/api/scrape-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url,
+          goal: goalInput.value.trim() || "main structured content on the page",
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "AI scrape failed");
+      lastResult = payload;
+      renderAiResults(payload);
+    } else {
+      let selectors = null;
+      selectors = parseSelectors(selectorsInput.value);
+      setLoading(true, "Fetching and parsing page…");
+      const response = await fetch("/api/scrape", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, selectors }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Scrape failed");
+      lastResult = payload;
+      renderBasicResults(payload);
     }
-
-    lastResult = payload;
-    renderResults(payload);
   } catch (err) {
     showError(err.message);
   } finally {
@@ -173,19 +230,48 @@ async function scrape() {
   }
 }
 
-scrapeBtn.addEventListener("click", scrape);
-urlInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") scrape();
-});
+async function checkHealth() {
+  try {
+    const res = await fetch("/api/health");
+    const data = await res.json();
+    if (data.ai_configured) {
+      aiStatus.textContent = `AI: ${data.ai_provider} ready`;
+      aiStatus.classList.add("badge-ok");
+    } else {
+      aiStatus.textContent = "AI: set API key in .env";
+      aiStatus.classList.add("badge-warn");
+    }
+  } catch {
+    aiStatus.textContent = "API offline";
+    aiStatus.classList.add("badge-warn");
+  }
+}
 
-downloadBtn.addEventListener("click", () => {
+function downloadJson() {
   if (!lastResult) return;
-  const blob = new Blob([JSON.stringify(lastResult, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(lastResult, null, 2)], {
+    type: "application/json",
+  });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "scrape-result.json";
   link.click();
   URL.revokeObjectURL(link.href);
+}
+
+modeAiBtn.addEventListener("click", () => setMode("ai"));
+modeBasicBtn.addEventListener("click", () => setMode("basic"));
+scrapeBtn.addEventListener("click", scrape);
+urlInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") scrape();
 });
+goalInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") scrape();
+});
+downloadBtn.addEventListener("click", downloadJson);
+downloadBtnBasic.addEventListener("click", downloadJson);
 
 urlInput.value = "https://books.toscrape.com/";
+goalInput.value = "book titles, prices, availability, and product links";
+setMode("ai");
+checkHealth();

@@ -13,13 +13,18 @@
         <span class="brand-icon">⬡</span>
         <div>
           <h1>AI-Scrapy</h1>
-          <p>Paste a URL and scrape the page</p>
+          <p>Paste a URL — AI finds what to extract</p>
         </div>
       </div>
-      <span class="badge">v0.1 · AI selectors coming soon</span>
+      <span id="ai-status" class="badge">checking AI…</span>
     </header>
 
     <section class="card search-card">
+      <div class="mode-toggle">
+        <button id="mode-ai" type="button" class="mode-btn active">AI Scrape</button>
+        <button id="mode-basic" type="button" class="mode-btn">Basic Scrape</button>
+      </div>
+
       <label for="url-input">Website URL</label>
       <div class="search-row">
         <input
@@ -28,13 +33,22 @@
           placeholder="https://books.toscrape.com/"
           autocomplete="url"
         />
-        <button id="scrape-btn" type="button">Scrape</button>
+        <button id="scrape-btn" type="button">Scrape with AI</button>
       </div>
 
-      <details class="advanced">
+      <div id="goal-section">
+        <label for="goal-input">What do you want to extract?</label>
+        <input
+          id="goal-input"
+          type="text"
+          placeholder="e.g. book titles, prices, availability, and links"
+        />
+      </div>
+
+      <details id="advanced-section" class="advanced hidden">
         <summary>Custom CSS selectors (optional)</summary>
         <p class="hint">
-          Power-user mode: add your own selectors as JSON.
+          Power-user mode for basic scrape only.
           Example: <code>{"price": "p.price_color::text"}</code>
         </p>
         <textarea
@@ -49,10 +63,37 @@
 
     <section id="loading" class="loading hidden">
       <div class="spinner"></div>
-      <p>Fetching and parsing page…</p>
+      <p id="loading-text">AI is analyzing the page HTML…</p>
     </section>
 
-    <section id="results" class="results hidden">
+    <!-- AI results -->
+    <section id="ai-results" class="results hidden">
+      <div class="card summary-card">
+        <h2 id="ai-result-title">—</h2>
+        <p id="ai-result-meta" class="meta"></p>
+        <p id="ai-summary" class="description"></p>
+        <div class="stats">
+          <div class="stat"><span id="ai-stat-items">0</span> items</div>
+          <div class="stat"><span id="ai-stat-type">—</span> page type</div>
+          <div class="stat"><span id="ai-stat-provider">—</span> AI</div>
+        </div>
+        <button id="download-json" type="button" class="secondary-btn">Download JSON</button>
+      </div>
+
+      <div class="card">
+        <h3>AI extraction plan</h3>
+        <p class="hint">Selectors the AI chose from the HTML — applied by the scraper.</p>
+        <pre id="ai-plan" class="code-block"></pre>
+      </div>
+
+      <div class="card">
+        <h3>Extracted items</h3>
+        <div id="ai-items" class="items-grid"></div>
+      </div>
+    </section>
+
+    <!-- Basic results -->
+    <section id="basic-results" class="results hidden">
       <div class="card summary-card">
         <h2 id="result-title">—</h2>
         <p id="result-meta" class="meta"></p>
@@ -62,7 +103,7 @@
           <div class="stat"><span id="stat-images">0</span> images</div>
           <div class="stat"><span id="stat-status">—</span> status</div>
         </div>
-        <button id="download-json" type="button" class="secondary-btn">Download JSON</button>
+        <button id="download-json-basic" type="button" class="secondary-btn">Download JSON</button>
       </div>
 
       <div class="grid">
