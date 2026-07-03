@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import httpx
 
 USER_AGENT = (
-    "AI-Scrapy-WebApp/0.2 (+https://github.com/abedassi2001/scrapy-AI-Upgrade)"
+    "AI-Scrapy-WebApp/0.3 (+https://github.com/abedassi2001/scrapy-AI-Upgrade)"
 )
 
 
@@ -24,14 +24,19 @@ class FetchedPage:
         requested_url: str,
         final_url: str,
         status_code: int,
-        html: str,
+        text: str,
         content_type: str,
     ) -> None:
         self.requested_url = requested_url
         self.final_url = final_url
         self.status_code = status_code
-        self.html = html
+        self.text = text
         self.content_type = content_type
+
+    @property
+    def html(self) -> str:
+        """Backward-compatible alias."""
+        return self.text
 
 
 def validate_url(url: str) -> str:
@@ -68,7 +73,10 @@ async def fetch_page(url: str) -> FetchedPage:
     if hostname and host_is_blocked(hostname):
         raise ScrapeError("Scraping local or private network URLs is not allowed")
 
-    headers = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml,application/json,text/csv,*/*",
+    }
 
     try:
         async with httpx.AsyncClient(
@@ -82,17 +90,19 @@ async def fetch_page(url: str) -> FetchedPage:
     except httpx.RequestError as exc:
         raise ScrapeError(f"Could not fetch URL: {exc}") from exc
 
+    if response.status_code >= 400:
+        raise ScrapeError(f"Server returned HTTP {response.status_code}")
+
     content_type = response.headers.get("content-type", "")
-    preview = response.text[:500].lower()
-    if "html" not in content_type.lower() and "<html" not in preview:
-        raise ScrapeError(
-            f"URL did not return HTML (content-type: {content_type or 'unknown'})"
-        )
+    text = response.text
+
+    if not text.strip():
+        raise ScrapeError("URL returned an empty response")
 
     return FetchedPage(
         requested_url=url,
         final_url=str(response.url),
         status_code=response.status_code,
-        html=response.text,
+        text=text,
         content_type=content_type,
     )

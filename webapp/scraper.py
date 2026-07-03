@@ -20,7 +20,7 @@ async def scrape_url(url: str, custom_selectors: dict[str, str] | None = None) -
     """Fetch a URL and extract common page elements."""
     page = await fetch_page(url)
     base_url = page.final_url
-    sel = Selector(text=page.html)
+    sel = Selector(text=page.text)
 
     headings: dict[str, list[str]] = {}
     for level in ("h1", "h2", "h3"):

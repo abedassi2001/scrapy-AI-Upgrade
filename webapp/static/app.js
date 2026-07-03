@@ -81,7 +81,7 @@ function renderAiResults(data) {
 
   if (!items.length) {
     itemsEl.innerHTML =
-      '<p class="empty">No items extracted. Try a different goal or check your API key.</p>';
+      '<p class="empty">No items extracted. Try a different URL or describe your goal more clearly.</p>';
   } else {
     for (const [index, item] of items.entries()) {
       const card = document.createElement("div");

@@ -263,40 +263,58 @@ async def _resolve_provider() -> str:
 
 
 async def scrape_with_ai(url: str, goal: str = "main structured content") -> dict[str, Any]:
+    from urllib.parse import urlparse
+
+    from webapp.content_parser import parse_content
+
     page = await fetch_page(url)
     provider = await _resolve_provider()
 
-    if provider == "smart":
+    parsed = parse_content(
+        url=page.final_url,
+        content_type=page.content_type,
+        text=page.text,
+        goal=goal,
+    )
+
+    if parsed and parsed.get("items"):
+        plan_meta = parsed
+        items = parsed["items"]
+    elif provider == "smart":
         from webapp.smart_extractor import smart_analyze_html
 
-        plan = smart_analyze_html(
-            html=page.html,
+        plan_meta = smart_analyze_html(
+            html=page.text,
             url=page.final_url,
             goal=goal,
         )
-        items = plan.get("items", [])
-        plan_meta = plan
+        items = plan_meta.get("items", [])
     else:
         os.environ["AI_PROVIDER"] = provider
         plan_meta = await ask_ai_for_selectors(
             url=page.final_url,
-            html=page.html,
+            html=page.text,
             goal=goal,
         )
-        items = apply_extraction_plan(page.html, plan_meta)
+        items = apply_extraction_plan(page.text, plan_meta)
 
-    sel = Selector(text=page.html)
+    sel = Selector(text=page.text)
+    title = (sel.css("title::text").get() or "").strip()
+    if not title:
+        title = urlparse(page.final_url).path.rsplit("/", 1)[-1] or page.final_url
+
     return {
         "mode": "ai",
         "url": page.final_url,
         "requested_url": page.requested_url,
         "status_code": page.status_code,
-        "title": (sel.css("title::text").get() or "").strip(),
+        "title": title,
         "goal": goal,
         "page_type": plan_meta.get("page_type"),
         "summary": plan_meta.get("summary"),
         "ai_provider": plan_meta.get("ai_provider"),
         "ai_model": plan_meta.get("ai_model"),
+        "content_kind": plan_meta.get("content_kind", "html"),
         "extraction_plan": {
             "item_container": plan_meta.get("item_container"),
             "fields": plan_meta.get("fields"),
