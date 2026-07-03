@@ -21,6 +21,7 @@ coverage.*
 test-output.*
 .cache/
 .mypy_cache/
+*_output.json
 /tests/keys/localhost.crt
 /tests/keys/localhost.key
 

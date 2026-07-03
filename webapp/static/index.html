@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Scrapy</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-icon">⬡</span>
+        <div>
+          <h1>AI-Scrapy</h1>
+          <p>Paste a URL and scrape the page</p>
+        </div>
+      </div>
+      <span class="badge">v0.1 · AI selectors coming soon</span>
+    </header>
+
+    <section class="card search-card">
+      <label for="url-input">Website URL</label>
+      <div class="search-row">
+        <input
+          id="url-input"
+          type="url"
+          placeholder="https://books.toscrape.com/"
+          autocomplete="url"
+        />
+        <button id="scrape-btn" type="button">Scrape</button>
+      </div>
+
+      <details class="advanced">
+        <summary>Custom CSS selectors (optional)</summary>
+        <p class="hint">
+          Power-user mode: add your own selectors as JSON.
+          Example: <code>{"price": "p.price_color::text"}</code>
+        </p>
+        <textarea
+          id="selectors-input"
+          rows="4"
+          placeholder='{"title": "h1::text", "price": "p.price_color::text"}'
+        ></textarea>
+      </details>
+
+      <p id="error-msg" class="error hidden"></p>
+    </section>
+
+    <section id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <p>Fetching and parsing page…</p>
+    </section>
+
+    <section id="results" class="results hidden">
+      <div class="card summary-card">
+        <h2 id="result-title">—</h2>
+        <p id="result-meta" class="meta"></p>
+        <p id="result-description" class="description"></p>
+        <div class="stats">
+          <div class="stat"><span id="stat-links">0</span> links</div>
+          <div class="stat"><span id="stat-images">0</span> images</div>
+          <div class="stat"><span id="stat-status">—</span> status</div>
+        </div>
+        <button id="download-json" type="button" class="secondary-btn">Download JSON</button>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Headings</h3>
+          <div id="headings-list" class="content-list"></div>
+        </div>
+        <div class="card">
+          <h3>Paragraphs</h3>
+          <div id="paragraphs-list" class="content-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Links</h3>
+        <div id="links-table-wrap" class="table-wrap"></div>
+      </div>
+
+      <div class="card">
+        <h3>Images</h3>
+        <div id="images-grid" class="images-grid"></div>
+      </div>
+
+      <div id="custom-section" class="card hidden">
+        <h3>Custom selectors</h3>
+        <pre id="custom-output" class="code-block"></pre>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
