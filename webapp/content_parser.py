@@ -27,7 +27,7 @@ def _looks_like_header(row: list[str]) -> bool:
     lower_cells = [cell.lower() for cell in cleaned]
     if sum(1 for cell in lower_cells if cell in header_words) >= 2:
         return True
-  # snake_case identifiers only (e.g. first_name, user_id) — not "John"
+    # snake_case identifiers only (e.g. first_name, user_id) — not "John"
     if all(re.match(r"^[a-z][a-z0-9_]*$", cell) for cell in lower_cells):
         if any("_" in cell or cell in header_words for cell in lower_cells):
             return True
